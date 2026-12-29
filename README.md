@@ -38,6 +38,7 @@ wafer-defect-detection/
 ├── docs/
 │   ├── baseline_metrics.json
 │   └── confusion_matrix_baseline.png
+├── app.py                # Streamlit 交互式演示网页
 ├── requirements.txt
 └── README.md
 ```
@@ -52,6 +53,9 @@ python -m src.data_utils
 
 # Phase 2 基线训练与评估：LightGBM + 混淆矩阵
 python -m src.train_baseline
+
+# Phase 3 启动交互式演示网页
+streamlit run app.py
 ```
 
 ## 实验结果（模拟数据 32×32）
@@ -67,5 +71,5 @@ python -m src.train_baseline
 - [x] **Phase 1**：项目骨架、配置模块、9 类模拟晶圆图生成器与数据加载接口
 - [x] **Phase 2a**：几何/密度特征工程 + LightGBM 基线 + 混淆矩阵与 Macro-F1 评估
 - [ ] **Phase 2b**：PyTorch CNN 深度学习模型 & 类别不平衡处理对比
-- [ ] **Phase 3**：Streamlit 交互式演示网页（晶圆图上传/抽样、置信度展示、工艺原因提示）
+- [x] **Phase 3**：Streamlit 交互式演示网页（晶圆图抽样、置信度展示、工艺原因提示）
 - [ ] **Phase 4**：接入真实 WM-811K 数据集，补充实验图表与结果总结
