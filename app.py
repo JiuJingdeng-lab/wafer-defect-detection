@@ -291,15 +291,33 @@ def tab_single_detection(model) -> None:
     confidence = float(probs[pred_id])
 
     st.write("")
-    col_img, col_res = st.columns([1, 1.45], gap="large")
+    col_img, col_res = st.columns([1, 1.3], gap="large")
+
+    # Compute die counts for left-column summary card
+    total_empty = int((wafer == 0).sum())
+    total_pass = int((wafer == 1).sum())
+    total_fail = int((wafer == 2).sum())
 
     with col_img:
         with st.container(border=True):
             plot_title = f"Wafer Map  |  True: {true_label}" if true_label else "Uploaded Wafer Map"
-            fig = render_wafer(wafer, plot_title, figsize=(4.0, 4.0))
+            fig = render_wafer(wafer, plot_title, figsize=(3.9, 3.9))
             st.pyplot(fig)
             plt.close(fig)
             render_legend()
+
+        # Die count & geometric feature card to balance the right column
+        with st.container(border=True):
+            st.markdown("##### 晶圆统计与几何特征")
+            d1, d2, d3 = st.columns(3)
+            d1.metric("合格 Die", f"{total_pass}")
+            d2.metric("缺陷 Die", f"{total_fail}")
+            d3.metric("空白区", f"{total_empty}")
+
+            f1, f2, f3 = st.columns(3)
+            f1.metric("中心-边缘差", f"{feat[6]:+.3f}")
+            f2.metric("扇区标准差", f"{feat[16]:.3f}")
+            f3.metric("长短轴比", f"{feat[23]:.2f}")
 
     with col_res:
         m1, m2, m3 = st.columns(3)
@@ -315,12 +333,8 @@ def tab_single_detection(model) -> None:
 
         st.info(f"**工艺根因诊断：** {DEFECT_CAUSES[pred_label]}")
 
-        f1, f2, f3 = st.columns(3)
-        f1.metric("中心 - 边缘差", f"{feat[6]:+.3f}")
-        f2.metric("扇区密度标准差", f"{feat[16]:.3f}")
-        f3.metric("长短轴伸长比", f"{feat[23]:.2f}")
-
         with st.container(border=True):
+            st.markdown("##### 9 类缺陷预测置信度分布")
             fig_prob = render_prob_chart(CLASS_NAMES, probs)
             st.pyplot(fig_prob)
             plt.close(fig_prob)
