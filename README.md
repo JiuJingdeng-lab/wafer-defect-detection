@@ -1,5 +1,8 @@
 # 晶圆图缺陷检测与分析系统 (Wafer Map Defect Detection)
 
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://wafer-defect-detection-6zcgcucrim8ek5tuosfweb.streamlit.app/)
+**在线演示地址**：https://wafer-defect-detection-6zcgcucrim8ek5tuosfweb.streamlit.app/
+
 面向半导体制造良率分析（Yield Management）的晶圆图（Wafer Map）缺陷自动分类与工艺诊断工具。
 
 ## 项目背景
