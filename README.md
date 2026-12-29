@@ -31,8 +31,13 @@ wafer-defect-detection/
 │   └── processed/    # 预处理后的数据
 ├── src/
 │   ├── __init__.py
-│   ├── config.py     # 全局配置：标签映射、工艺原因、路径、随机种子
-│   └── data_utils.py # 模拟晶圆图生成 & 统一数据加载接口
+│   ├── config.py         # 全局配置：标签映射、工艺原因、路径、随机种子
+│   ├── data_utils.py     # 模拟晶圆图生成 & 统一数据加载接口
+│   ├── features.py       # 晶圆图几何与径向/扇区密度特征提取
+│   └── train_baseline.py # LightGBM 基线训练、评估与混淆矩阵可视化
+├── docs/
+│   ├── baseline_metrics.json
+│   └── confusion_matrix_baseline.png
 ├── requirements.txt
 └── README.md
 ```
@@ -44,11 +49,23 @@ pip install -r requirements.txt
 
 # Phase 1 自检：生成模拟晶圆图数据并统计各类别分布
 python -m src.data_utils
+
+# Phase 2 基线训练与评估：LightGBM + 混淆矩阵
+python -m src.train_baseline
 ```
+
+## 实验结果（模拟数据 32×32）
+
+| 模型 | 特征数 | Accuracy | Macro-F1 |
+| :--- | :---: | :---: | :---: |
+| LightGBM Baseline | 27 | **0.9901** | **0.9901** |
+
+![LightGBM Baseline Confusion Matrix](docs/confusion_matrix_baseline.png)
 
 ## 开发路线
 
 - [x] **Phase 1**：项目骨架、配置模块、9 类模拟晶圆图生成器与数据加载接口
-- [ ] **Phase 2**：特征工程 + LightGBM 基线 vs PyTorch CNN 对比（含类别不平衡处理、Macro-F1 与混淆矩阵评估）
+- [x] **Phase 2a**：几何/密度特征工程 + LightGBM 基线 + 混淆矩阵与 Macro-F1 评估
+- [ ] **Phase 2b**：PyTorch CNN 深度学习模型 & 类别不平衡处理对比
 - [ ] **Phase 3**：Streamlit 交互式演示网页（晶圆图上传/抽样、置信度展示、工艺原因提示）
 - [ ] **Phase 4**：接入真实 WM-811K 数据集，补充实验图表与结果总结
