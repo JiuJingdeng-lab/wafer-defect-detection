@@ -32,10 +32,31 @@ WAFER_CMAP = ListedColormap(["#e5e7eb", "#10b981", "#ef4444"])
 
 @st.cache_resource
 def load_model():
-    """Load the trained LightGBM baseline model."""
-    if not MODEL_PATH.exists():
-        return None
-    return joblib.load(MODEL_PATH)
+    """Load the trained LightGBM baseline model, or train one if absent."""
+    if MODEL_PATH.exists():
+        return joblib.load(MODEL_PATH)
+
+    from lightgbm import LGBMClassifier
+    from src.config import RANDOM_SEED
+    from src.data_utils import generate_synthetic_dataset
+    from src.features import extract_feature_matrix
+
+    X, y = generate_synthetic_dataset(
+        samples_per_class=120,
+        size=DEFAULT_MAP_SIZE,
+        seed=RANDOM_SEED,
+    )
+    X_feat = extract_feature_matrix(X)
+    model = LGBMClassifier(
+        objective="multiclass",
+        num_class=len(CLASS_NAMES),
+        n_estimators=150,
+        learning_rate=0.05,
+        random_state=RANDOM_SEED,
+        verbose=-1,
+    )
+    model.fit(X_feat, y)
+    return model
 
 
 def render_wafer(wafer: np.ndarray, title: str):
@@ -54,13 +75,8 @@ def main() -> None:
     st.title("🔬 晶圆图缺陷检测与分析系统")
     st.caption("基于 WM-811K 缺陷编码规范 | 特征工程 + LightGBM 基线演示")
 
-    model = load_model()
-    if model is None:
-        st.error(
-            "未找到训练好的模型文件 `data/processed/lgbm_baseline.joblib`。"
-            "请先运行 `python -m src.train_baseline` 生成模型。"
-        )
-        return
+    with st.spinner("正在加载模型..."):
+        model = load_model()
 
     st.sidebar.header("参数设置")
     selected_class = st.sidebar.selectbox(
