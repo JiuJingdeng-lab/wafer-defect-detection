@@ -34,59 +34,65 @@ BG_PLOT = "#0F172A"
 TEXT_MAIN = "#F1F5F9"
 TEXT_MUTED = "#94A3B8"
 ACCENT_CYAN = "#38BDF8"
-COLOR_EMPTY = "#1E293B"
-COLOR_PASS = "#10B981"
-COLOR_FAIL = "#F43F5E"
+# 0=empty (deep navy), 1=pass (muted silicon teal), 2=fail (crisp amber-coral)
+COLOR_EMPTY = "#141D2E"
+COLOR_PASS = "#14B8A6"
+COLOR_FAIL = "#FB7185"
 
 CUSTOM_CSS = """
 <style>
 .block-container {
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-    max-width: 1200px;
+    padding-top: 1.6rem;
+    padding-bottom: 2.5rem;
+    max-width: 1180px;
 }
 .hero-header {
-    padding: 1.25rem 1.5rem;
-    border-radius: 14px;
+    padding: 1.05rem 1.35rem;
+    border-radius: 12px;
     background: linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(17,24,39,0.96) 100%);
-    border: 1px solid rgba(56,189,248,0.22);
-    margin-bottom: 1.25rem;
+    border: 1px solid rgba(56,189,248,0.18);
+    margin-bottom: 1rem;
 }
 .hero-eyebrow {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: #38BDF8;
     font-weight: 600;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.25rem;
 }
 .hero-title {
-    font-size: 1.65rem;
+    font-size: 1.4rem;
     font-weight: 700;
     color: #F8FAFC;
     margin: 0;
     line-height: 1.25;
 }
 .hero-sub {
-    font-size: 0.9rem;
+    font-size: 0.84rem;
     color: #94A3B8;
-    margin-top: 0.35rem;
+    margin-top: 0.25rem;
     margin-bottom: 0;
 }
 div[data-testid="stMetric"] {
     background-color: #111827;
     border: 1px solid #1E293B;
-    border-radius: 12px;
-    padding: 0.8rem 0.95rem;
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
 }
 div[data-testid="stMetricLabel"] {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
     color: #94A3B8;
 }
 div[data-testid="stMetricValue"] {
-    font-size: 1.3rem;
-    font-weight: 700;
+    font-size: 1.12rem;
+    font-weight: 600;
     color: #F8FAFC;
+}
+h5 {
+    font-size: 0.92rem !important;
+    font-weight: 600 !important;
+    margin-bottom: 0.5rem !important;
 }
 .cause-box {
     background: #111827;
@@ -270,11 +276,11 @@ def make_radial_profile_plotly(ring_densities: np.ndarray) -> go.Figure:
 
 def render_legend() -> None:
     st.markdown(
-        """
+        f"""
         <div class="legend-row">
-            <span><span class="legend-dot" style="background:#1E293B;border:1px solid #475569;"></span>空白区</span>
-            <span><span class="legend-dot" style="background:#10B981;"></span>合格 Die</span>
-            <span><span class="legend-dot" style="background:#F43F5E;"></span>缺陷 Die</span>
+            <span><span class="legend-dot" style="background:{COLOR_EMPTY};border:1px solid #475569;"></span>空白区</span>
+            <span><span class="legend-dot" style="background:{COLOR_PASS};"></span>合格 Die</span>
+            <span><span class="legend-dot" style="background:{COLOR_FAIL};"></span>缺陷 Die</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -346,36 +352,24 @@ def tab_single_detection(model) -> None:
     total_pass = int((wafer == 1).sum())
     total_fail = int((wafer == 2).sum())
 
-    st.write("")
-    col_img, col_res = st.columns([1, 1.28], gap="large")
+    # Top row: symmetric 2-column inspection view
+    top_left, top_right = st.columns([1, 1.2], gap="large")
 
-    with col_img:
+    with top_left:
         with st.container(border=True):
             plot_title = (
-                f"Interactive Wafer Map  |  True: {true_label}"
+                f"Wafer Map  |  True: {true_label}"
                 if true_label
                 else "Interactive Wafer Map"
             )
             st.plotly_chart(
-                make_wafer_plotly(wafer, plot_title, height=350),
+                make_wafer_plotly(wafer, plot_title, height=330),
                 use_container_width=True,
                 config={"displayModeBar": True, "scrollZoom": True},
             )
             render_legend()
 
-        with st.container(border=True):
-            st.markdown("##### 晶圆统计与几何特征")
-            d1, d2, d3 = st.columns(3)
-            d1.metric("合格 Die", f"{total_pass}")
-            d2.metric("缺陷 Die", f"{total_fail}")
-            d3.metric("空白区", f"{total_empty}")
-
-            f1, f2, f3 = st.columns(3)
-            f1.metric("中心-边缘差", f"{feat[6]:+.3f}")
-            f2.metric("扇区标准差", f"{feat[16]:.3f}")
-            f3.metric("长短轴比", f"{feat[23]:.2f}")
-
-    with col_res:
+    with top_right:
         m1, m2, m3 = st.columns(3)
         m1.metric("预测缺陷类型", pred_label)
         m2.metric("预测置信度", f"{confidence * 100:.2f}%")
@@ -389,14 +383,20 @@ def tab_single_detection(model) -> None:
 
         st.info(f"**工艺根因诊断：** {DEFECT_CAUSES[pred_label]}")
 
+        # Compact Top-3 candidate confidence bars (avoids wasted 9-bar chart)
         with st.container(border=True):
-            st.markdown("##### 9 类缺陷预测置信度分布（悬停查看）")
-            st.plotly_chart(
-                make_prob_plotly(CLASS_NAMES, probs),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
+            st.markdown("##### Top-3 候选类别置信度")
+            top3_idx = np.argsort(probs)[::-1][:3]
+            for idx in top3_idx:
+                pct = float(probs[idx]) * 100.0
+                label_col, bar_col, val_col = st.columns([1.2, 3.0, 0.9])
+                label_col.caption(f"**{CLASS_NAMES[idx]}**")
+                bar_col.progress(min(max(float(probs[idx]), 0.0), 1.0))
+                val_col.caption(f"{pct:.2f}%")
 
+    # Bottom row: balanced analytics cards
+    bot_left, bot_right = st.columns([1.2, 1], gap="large")
+    with bot_left:
         with st.container(border=True):
             st.markdown("##### 径向缺陷密度曲线（Radial Profile）")
             st.plotly_chart(
@@ -404,6 +404,19 @@ def tab_single_detection(model) -> None:
                 use_container_width=True,
                 config={"displayModeBar": False},
             )
+
+    with bot_right:
+        with st.container(border=True):
+            st.markdown("##### 晶圆统计与关键几何特征")
+            d1, d2, d3 = st.columns(3)
+            d1.metric("合格 Die", f"{total_pass}")
+            d2.metric("缺陷 Die", f"{total_fail}")
+            d3.metric("空白区", f"{total_empty}")
+
+            f1, f2, f3 = st.columns(3)
+            f1.metric("中心-边缘差", f"{feat[6]:+.3f}")
+            f2.metric("扇区标准差", f"{feat[16]:.3f}")
+            f3.metric("长短轴比", f"{feat[23]:.2f}")
 
 
 def tab_batch_simulation(model) -> None:
