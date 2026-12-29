@@ -1,7 +1,4 @@
-"""Interactive Streamlit dashboard for Wafer Map Defect Detection & Yield Analysis.
-
-Styled with a dark industrial semiconductor inspection aesthetic.
-"""
+"""Interactive Streamlit + Plotly dashboard for Wafer Map Defect Detection & Yield Analysis."""
 
 from __future__ import annotations
 
@@ -9,11 +6,10 @@ import json
 from pathlib import Path
 
 import joblib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
-from matplotlib.colors import ListedColormap
 
 from src.config import (
     CLASS_NAMES,
@@ -38,24 +34,22 @@ BG_PLOT = "#0F172A"
 TEXT_MAIN = "#F1F5F9"
 TEXT_MUTED = "#94A3B8"
 ACCENT_CYAN = "#38BDF8"
-# 0=empty (deep slate), 1=pass (emerald), 2=fail (coral red)
-WAFER_CMAP = ListedColormap(["#1E293B", "#10B981", "#F43F5E"])
+COLOR_EMPTY = "#1E293B"
+COLOR_PASS = "#10B981"
+COLOR_FAIL = "#F43F5E"
 
 CUSTOM_CSS = """
 <style>
-/* Tighter, more balanced page container */
 .block-container {
     padding-top: 2rem;
     padding-bottom: 3rem;
-    max-width: 1180px;
+    max-width: 1200px;
 }
-
-/* Header card */
 .hero-header {
     padding: 1.25rem 1.5rem;
     border-radius: 14px;
-    background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(17,24,39,0.95) 100%);
-    border: 1px solid rgba(56,189,248,0.20);
+    background: linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(17,24,39,0.96) 100%);
+    border: 1px solid rgba(56,189,248,0.22);
     margin-bottom: 1.25rem;
 }
 .hero-eyebrow {
@@ -79,33 +73,21 @@ CUSTOM_CSS = """
     margin-top: 0.35rem;
     margin-bottom: 0;
 }
-
-/* Polished KPI metric cards */
 div[data-testid="stMetric"] {
     background-color: #111827;
     border: 1px solid #1E293B;
     border-radius: 12px;
-    padding: 0.85rem 1rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    padding: 0.8rem 0.95rem;
 }
 div[data-testid="stMetricLabel"] {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: #94A3B8;
 }
 div[data-testid="stMetricValue"] {
-    font-size: 1.35rem;
+    font-size: 1.3rem;
     font-weight: 700;
     color: #F8FAFC;
 }
-
-/* Refined tab bar */
-button[data-baseweb="tab"] {
-    font-size: 0.92rem;
-    font-weight: 500;
-    padding: 0.6rem 1rem;
-}
-
-/* Subtle info cards for gallery captions */
 .cause-box {
     background: #111827;
     border: 1px solid #1E293B;
@@ -114,18 +96,16 @@ button[data-baseweb="tab"] {
     font-size: 0.8rem;
     color: #CBD5E1;
     line-height: 1.45;
-    margin-top: 0.25rem;
+    margin-top: 0.2rem;
     margin-bottom: 1rem;
     min-height: 68px;
 }
-
-/* Legend dots */
 .legend-row {
     display: flex;
     gap: 1.1rem;
     font-size: 0.8rem;
     color: #94A3B8;
-    margin-top: 0.4rem;
+    margin-top: 0.3rem;
     justify-content: center;
 }
 .legend-dot {
@@ -166,53 +146,125 @@ def load_model():
     return model
 
 
-def render_wafer(wafer: np.ndarray, title: str, figsize: tuple[float, float] = (3.8, 3.8)):
-    """Render a 2D wafer map seamlessly styled for the dark dashboard."""
-    fig, ax = plt.subplots(figsize=figsize, facecolor=BG_PLOT)
-    ax.set_facecolor(BG_PLOT)
-    ax.imshow(wafer, cmap=WAFER_CMAP, vmin=0, vmax=2, interpolation="nearest")
-    ax.set_title(title, fontsize=10, color=TEXT_MAIN, pad=8, fontweight="medium")
-    ax.set_xticks([])
-    ax.set_yticks([])
-    for spine in ax.spines.values():
-        spine.set_edgecolor("#1E293B")
-        spine.set_linewidth(1.0)
-    plt.tight_layout(pad=0.6)
+def make_wafer_plotly(wafer: np.ndarray, title: str, height: int = 360) -> go.Figure:
+    """Build an interactive, hoverable, zoomable Plotly heatmap for a wafer map."""
+    status_map = {0: "空白区 (Empty)", 1: "合格 Die (Pass)", 2: "缺陷 Die (Fail)"}
+    hover_text = [
+        [status_map.get(int(v), str(v)) for v in row] for row in wafer
+    ]
+
+    # Discrete colorscale for {0, 1, 2}
+    colorscale = [
+        [0.0, COLOR_EMPTY],
+        [0.33, COLOR_EMPTY],
+        [0.34, COLOR_PASS],
+        [0.66, COLOR_PASS],
+        [0.67, COLOR_FAIL],
+        [1.0, COLOR_FAIL],
+    ]
+
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=wafer,
+            text=hover_text,
+            zmin=0,
+            zmax=2,
+            colorscale=colorscale,
+            showscale=False,
+            hovertemplate="Row: %{y}<br>Col: %{x}<br>Status: %{text}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        title=dict(text=title, font=dict(color=TEXT_MAIN, size=13), x=0.5),
+        paper_bgcolor=BG_PLOT,
+        plot_bgcolor=BG_PLOT,
+        height=height,
+        margin=dict(l=16, r=16, t=42, b=16),
+        xaxis=dict(showticklabels=False, showgrid=False, zeroline=False, constrain="domain"),
+        yaxis=dict(
+            showticklabels=False,
+            showgrid=False,
+            zeroline=False,
+            autorange="reversed",
+            scaleanchor="x",
+            scaleratio=1,
+        ),
+    )
     return fig
 
 
-def render_prob_chart(labels: list[str], probs: np.ndarray):
-    """Render a sleek horizontal probability bar chart matching the dark palette."""
+def make_prob_plotly(labels: list[str], probs: np.ndarray) -> go.Figure:
+    """Build an interactive horizontal probability bar chart."""
     order = np.argsort(probs)
     sorted_labels = [labels[i] for i in order]
     sorted_probs = probs[order] * 100.0
-    colors = [ACCENT_CYAN if i == len(sorted_probs) - 1 else "#334155" for i in range(len(sorted_probs))]
+    colors = [
+        ACCENT_CYAN if i == len(sorted_probs) - 1 else "#334155"
+        for i in range(len(sorted_probs))
+    ]
 
-    fig, ax = plt.subplots(figsize=(5.6, 2.9), facecolor=BG_CARD)
-    ax.set_facecolor(BG_CARD)
-    bars = ax.barh(sorted_labels, sorted_probs, color=colors, height=0.62, edgecolor="none")
-    ax.set_xlim(0, max(108, float(sorted_probs.max()) * 1.15))
-    ax.tick_params(axis="y", colors=TEXT_MAIN, labelsize=8.5)
-    ax.tick_params(axis="x", colors=TEXT_MUTED, labelsize=8)
-    ax.set_xlabel("Confidence (%)", color=TEXT_MUTED, fontsize=8.5)
-    for spine in ("top", "right"):
-        ax.spines[spine].set_visible(False)
-    for spine in ("left", "bottom"):
-        ax.spines[spine].set_color("#1E293B")
-    ax.grid(axis="x", color="#1E293B", linestyle="--", linewidth=0.6, alpha=0.8)
-    ax.set_axisbelow(True)
+    fig = go.Figure(
+        data=go.Bar(
+            x=sorted_probs,
+            y=sorted_labels,
+            orientation="h",
+            marker=dict(color=colors, line=dict(width=0)),
+            text=[f"{v:.1f}%" for v in sorted_probs],
+            textposition="outside",
+            textfont=dict(color=TEXT_MAIN, size=11),
+            hovertemplate="%{y}: <b>%{x:.2f}%</b><extra></extra>",
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor=BG_CARD,
+        plot_bgcolor=BG_CARD,
+        height=270,
+        margin=dict(l=12, r=36, t=12, b=28),
+        xaxis=dict(
+            title=dict(text="Confidence (%)", font=dict(color=TEXT_MUTED, size=11)),
+            range=[0, max(112, float(sorted_probs.max()) * 1.18)],
+            gridcolor="#1E293B",
+            tickfont=dict(color=TEXT_MUTED, size=10),
+        ),
+        yaxis=dict(tickfont=dict(color=TEXT_MAIN, size=11)),
+    )
+    return fig
 
-    for bar, val in zip(bars, sorted_probs):
-        if val >= 0.5:
-            ax.text(
-                val + 1.5,
-                bar.get_y() + bar.get_height() / 2,
-                f"{val:.1f}%",
-                va="center",
-                color=TEXT_MAIN,
-                fontsize=7.8,
-            )
-    plt.tight_layout(pad=0.6)
+
+def make_radial_profile_plotly(ring_densities: np.ndarray) -> go.Figure:
+    """Build an interactive radial defect density curve from center (r=0) to edge (r=1)."""
+    ring_labels = ["0.0–0.2", "0.2–0.4", "0.4–0.6", "0.6–0.8", "0.8–1.0"]
+    y_pct = ring_densities * 100.0
+
+    fig = go.Figure(
+        data=go.Scatter(
+            x=ring_labels,
+            y=y_pct,
+            mode="lines+markers",
+            line=dict(color=ACCENT_CYAN, width=2.5, shape="spline"),
+            marker=dict(size=7, color=COLOR_FAIL, line=dict(color=TEXT_MAIN, width=1)),
+            fill="tozeroy",
+            fillcolor="rgba(56, 189, 248, 0.12)",
+            hovertemplate="Radius %{x}<br>Defect Rate: <b>%{y:.1f}%</b><extra></extra>",
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor=BG_CARD,
+        plot_bgcolor=BG_CARD,
+        height=210,
+        margin=dict(l=12, r=16, t=16, b=28),
+        xaxis=dict(
+            title=dict(text="Normalized Radius (Center → Edge)", font=dict(color=TEXT_MUTED, size=10)),
+            tickfont=dict(color=TEXT_MUTED, size=10),
+            gridcolor="#1E293B",
+        ),
+        yaxis=dict(
+            title=dict(text="Fail Rate (%)", font=dict(color=TEXT_MUTED, size=10)),
+            tickfont=dict(color=TEXT_MUTED, size=10),
+            gridcolor="#1E293B",
+            range=[0, max(105, float(y_pct.max()) * 1.2)],
+        ),
+    )
     return fig
 
 
@@ -290,23 +342,27 @@ def tab_single_detection(model) -> None:
     pred_label = CLASS_NAMES[pred_id]
     confidence = float(probs[pred_id])
 
-    st.write("")
-    col_img, col_res = st.columns([1, 1.3], gap="large")
-
-    # Compute die counts for left-column summary card
     total_empty = int((wafer == 0).sum())
     total_pass = int((wafer == 1).sum())
     total_fail = int((wafer == 2).sum())
 
+    st.write("")
+    col_img, col_res = st.columns([1, 1.28], gap="large")
+
     with col_img:
         with st.container(border=True):
-            plot_title = f"Wafer Map  |  True: {true_label}" if true_label else "Uploaded Wafer Map"
-            fig = render_wafer(wafer, plot_title, figsize=(3.9, 3.9))
-            st.pyplot(fig)
-            plt.close(fig)
+            plot_title = (
+                f"Interactive Wafer Map  |  True: {true_label}"
+                if true_label
+                else "Interactive Wafer Map"
+            )
+            st.plotly_chart(
+                make_wafer_plotly(wafer, plot_title, height=350),
+                use_container_width=True,
+                config={"displayModeBar": True, "scrollZoom": True},
+            )
             render_legend()
 
-        # Die count & geometric feature card to balance the right column
         with st.container(border=True):
             st.markdown("##### 晶圆统计与几何特征")
             d1, d2, d3 = st.columns(3)
@@ -334,10 +390,20 @@ def tab_single_detection(model) -> None:
         st.info(f"**工艺根因诊断：** {DEFECT_CAUSES[pred_label]}")
 
         with st.container(border=True):
-            st.markdown("##### 9 类缺陷预测置信度分布")
-            fig_prob = render_prob_chart(CLASS_NAMES, probs)
-            st.pyplot(fig_prob)
-            plt.close(fig_prob)
+            st.markdown("##### 9 类缺陷预测置信度分布（悬停查看）")
+            st.plotly_chart(
+                make_prob_plotly(CLASS_NAMES, probs),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+
+        with st.container(border=True):
+            st.markdown("##### 径向缺陷密度曲线（Radial Profile）")
+            st.plotly_chart(
+                make_radial_profile_plotly(feat[1:6]),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
 
 
 def tab_batch_simulation(model) -> None:
@@ -376,42 +442,50 @@ def tab_batch_simulation(model) -> None:
 
     counts = pd.Series(preds).value_counts().reindex(CLASS_NAMES, fill_value=0)
     with st.container(border=True):
-        fig, ax = plt.subplots(figsize=(8.8, 2.8), facecolor=BG_CARD)
-        ax.set_facecolor(BG_CARD)
-        ax.bar(CLASS_NAMES, counts.values, color=ACCENT_CYAN, width=0.58)
-        ax.set_ylabel("Count", color=TEXT_MUTED, fontsize=8.5)
-        ax.set_title("Batch Defect Distribution", color=TEXT_MAIN, fontsize=10, pad=8)
-        ax.tick_params(axis="x", colors=TEXT_MAIN, labelsize=8.5, rotation=18)
-        ax.tick_params(axis="y", colors=TEXT_MUTED, labelsize=8)
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-        for spine in ("left", "bottom"):
-            ax.spines[spine].set_color("#1E293B")
-        ax.grid(axis="y", color="#1E293B", linestyle="--", linewidth=0.6)
-        ax.set_axisbelow(True)
-        plt.tight_layout(pad=0.6)
-        st.pyplot(fig)
-        plt.close(fig)
+        fig = go.Figure(
+            data=go.Bar(
+                x=CLASS_NAMES,
+                y=counts.values,
+                marker=dict(color=ACCENT_CYAN),
+                hovertemplate="%{x}: <b>%{y}</b> 片<extra></extra>",
+            )
+        )
+        fig.update_layout(
+            title=dict(text="Batch Defect Distribution", font=dict(color=TEXT_MAIN, size=13), x=0.5),
+            paper_bgcolor=BG_CARD,
+            plot_bgcolor=BG_CARD,
+            height=260,
+            margin=dict(l=16, r=16, t=42, b=28),
+            xaxis=dict(tickfont=dict(color=TEXT_MAIN, size=11)),
+            yaxis=dict(title="Count", tickfont=dict(color=TEXT_MUTED, size=10), gridcolor="#1E293B"),
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
-    st.markdown("##### 批次晶圆抽样预览（前 12 片）")
+    st.markdown("##### 批次晶圆抽样预览（前 8 片，可悬停查看）")
     cols = st.columns(4)
-    for i in range(min(12, batch_size)):
+    for i in range(min(8, batch_size)):
         with cols[i % 4]:
-            fig = render_wafer(wafers[i], f"#{i+1}  {preds[i]}", figsize=(2.4, 2.4))
-            st.pyplot(fig)
-            plt.close(fig)
+            st.plotly_chart(
+                make_wafer_plotly(wafers[i], f"#{i+1} · {preds[i]}", height=220),
+                use_container_width=True,
+                config={"displayModeBar": False},
+                key=f"batch_wafer_{seed}_{i}",
+            )
 
 
 def tab_defect_gallery() -> None:
-    st.markdown("##### 9 类标准晶圆缺陷图谱与半导体工艺根因速查")
+    st.markdown("##### 9 类标准晶圆缺陷图谱与半导体工艺根因速查（支持悬停查看）")
     rng = np.random.default_rng(7)
     cols = st.columns(3, gap="medium")
     for idx, name in enumerate(CLASS_NAMES):
         with cols[idx % 3]:
             wafer = generate_single_wafer(name, size=DEFAULT_MAP_SIZE, rng=rng)
-            fig = render_wafer(wafer, f"[{idx}] {name}", figsize=(2.9, 2.9))
-            st.pyplot(fig)
-            plt.close(fig)
+            st.plotly_chart(
+                make_wafer_plotly(wafer, f"[{idx}] {name}", height=260),
+                use_container_width=True,
+                config={"displayModeBar": False},
+                key=f"gallery_{idx}",
+            )
             st.markdown(
                 f'<div class="cause-box"><strong style="color:#38BDF8;">{name}</strong> · {DEFECT_CAUSES[name]}</div>',
                 unsafe_allow_html=True,
@@ -463,7 +537,7 @@ def main() -> None:
         <div class="hero-header">
             <div class="hero-eyebrow">SEMICONDUCTOR YIELD ANALYTICS · WM-811K</div>
             <h1 class="hero-title">WaferSense 晶圆图缺陷检测与良率分析平台</h1>
-            <p class="hero-sub">面向芯片制造良率管理的自动化缺陷分类、可解释几何特征诊断与批次统计演示</p>
+            <p class="hero-sub">交互式 Plotly 晶圆检测 · 径向缺陷密度曲线 · 批次良率模拟与模型对比</p>
         </div>
         """,
         unsafe_allow_html=True,
