@@ -34,7 +34,8 @@ wafer-defect-detection/
 │   ├── config.py         # 全局配置：标签映射、工艺原因、路径、随机种子
 │   ├── data_utils.py     # 模拟晶圆图生成 & 统一数据加载接口
 │   ├── features.py       # 晶圆图几何与径向/扇区密度特征提取
-│   └── train_baseline.py # LightGBM 基线训练、评估与混淆矩阵可视化
+│   ├── train_baseline.py # LightGBM 基线训练、评估与混淆矩阵可视化
+│   └── train_cnn.py      # PyTorch WaferCNN 训练与评估（支持加权损失处理不平衡）
 ├── docs/
 │   ├── baseline_metrics.json
 │   └── confusion_matrix_baseline.png
@@ -51,8 +52,11 @@ pip install -r requirements.txt
 # Phase 1 自检：生成模拟晶圆图数据并统计各类别分布
 python -m src.data_utils
 
-# Phase 2 基线训练与评估：LightGBM + 混淆矩阵
+# Phase 2a 基线训练与评估：LightGBM + 混淆矩阵
 python -m src.train_baseline
+
+# Phase 2b 深度学习训练与评估：PyTorch WaferCNN（可选 --use-class-weights 处理不平衡）
+python -m src.train_cnn --epochs 15 --use-class-weights
 
 # Phase 3 启动交互式演示网页
 streamlit run app.py
@@ -70,6 +74,6 @@ streamlit run app.py
 
 - [x] **Phase 1**：项目骨架、配置模块、9 类模拟晶圆图生成器与数据加载接口
 - [x] **Phase 2a**：几何/密度特征工程 + LightGBM 基线 + 混淆矩阵与 Macro-F1 评估
-- [ ] **Phase 2b**：PyTorch CNN 深度学习模型 & 类别不平衡处理对比
-- [x] **Phase 3**：Streamlit 交互式演示网页（晶圆图抽样、置信度展示、工艺原因提示）
+- [x] **Phase 2b**：PyTorch `WaferCNN` 训练脚本（支持类别加权损失与混淆矩阵输出）
+- [x] **Phase 3**：Streamlit 交互式演示网页（晶圆图抽样、置信度展示、工艺原因提示、云端自动训练兜底）
 - [ ] **Phase 4**：接入真实 WM-811K 数据集，补充实验图表与结果总结
